@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:wght@500;600&display=swap" rel="stylesheet"><link href="https://api.mapbox.com/mapbox-gl-js/v3.6.0/mapbox-gl.css" rel="stylesheet"><script src="https://api.mapbox.com/mapbox-gl-js/v3.6.0/mapbox-gl.js"></script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;font-family:'Inter',system-ui,sans-serif;background:#faf8f4}
+.app{position:fixed;inset:0;display:flex;background:#faf8f4}
+.sidebar{width:220px;flex:none;background:#fbfaf7;border-right:1px solid #ece6d9;display:flex;flex-direction:column;padding:22px 14px;box-sizing:border-box;transition:transform .25s ease;z-index:20}
+.sidebar-head{font-family:'Fraunces',serif;font-size:18px;font-weight:600;color:#332e22;margin-bottom:18px;padding:0 6px}
+.board-row{display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:8px;margin-bottom:2px;cursor:pointer;color:#6b6355}
+.board-row:hover{background:#f3eee1}
+.board-row.active{background:#efe8d8;color:#332e22;font-weight:600}
+.board-name{flex:1;font-size:13px;outline:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board-del{border:none;background:none;color:#b3ab99;font-size:15px;line-height:1;cursor:pointer;opacity:0;padding:2px 4px;border-radius:5px}
+.board-row:hover .board-del{opacity:1}
+.board-del:hover{background:#e4dcc8;color:#6b5f42}
+.board-add{margin-top:8px;padding:8px 10px;font-size:12.5px;color:#9c9280;cursor:pointer;border-radius:8px}
+.board-add:hover{background:#f3eee1;color:#6b6355}
+.board-add-input{width:100%;border:1px solid #ddd3ba;border-radius:7px;padding:6px 8px;font-size:12.5px;font-family:inherit;margin-top:6px;box-sizing:border-box}
+.sidebar-footer{margin-top:auto;font-size:10.5px;color:#b3ab99;padding:6px}
+.hamburger{display:none;position:fixed;top:14px;left:14px;z-index:30;width:38px;height:38px;border-radius:10px;background:#fff;border:1px solid #ece6d9;box-shadow:0 4px 12px rgba(60,50,20,.1);align-items:center;justify-content:center;font-size:16px;color:#3d3527;cursor:pointer}
+.sidebar-scrim{display:none}
+.canvas-wrap{position:relative;flex:1;overflow:hidden;touch-action:none;cursor:grab}
+.canvas-wrap.panning{cursor:grabbing}
+.canvas-wrap.drawing{cursor:crosshair}
+.tool-btn.active{background:#3d3527;color:#faf8f4}
+.live-ink{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.inkcard{background:transparent;box-shadow:none;cursor:grab}
+.inkcard:hover,.inkcard.selected{outline:1px dashed rgba(61,53,39,.3);outline-offset:6px}
+.ink-svg{width:100%;height:100%;display:block;pointer-events:none}
+.grid-bg{position:absolute;inset:0;background-image:radial-gradient(#ddd3ba 1.6px,transparent 1.6px);pointer-events:none}
+.world{position:absolute;left:0;top:0;transform-origin:0 0;width:1px;height:1px}
+.card{position:absolute;box-sizing:border-box;box-shadow:0 6px 18px rgba(60,50,20,.1)}
+.card.selected{outline:2px solid #3d3527;outline-offset:2px}
+.card-del{position:absolute;top:-9px;right:-9px;width:20px;height:20px;border-radius:999px;background:#3d3527;color:#faf8f4;border:none;font-size:12px;line-height:1;cursor:pointer;opacity:0;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.card:hover .card-del{opacity:1}
+.resize-handle{position:absolute;right:-3px;bottom:-3px;width:16px;height:16px;cursor:nwse-resize;opacity:0;z-index:2}
+.card:hover .resize-handle,.card.selected .resize-handle{opacity:1}
+.resize-handle:after{content:'';position:absolute;right:3px;bottom:3px;width:8px;height:8px;border-right:2px solid #3d3527;border-bottom:2px solid #3d3527;border-radius:0 0 2px 0}
+.card.textcard{box-shadow:none;background:transparent;border-radius:6px}
+.textcard:hover,.textcard.selected{outline:1px dashed rgba(61,53,39,.35);outline-offset:6px}
+.text-bar{position:absolute;left:0;top:-34px;display:flex;align-items:center;gap:4px;background:#fff;border:1px solid #ece6d9;border-radius:9px;padding:4px;box-shadow:0 6px 16px rgba(60,50,20,.1);opacity:0;transition:opacity .12s;pointer-events:none}
+.textcard:hover .text-bar,.textcard:focus-within .text-bar{opacity:1;pointer-events:auto}
+.text-content{width:100%;height:100%;box-sizing:border-box;padding:6px 8px;font-size:14.5px;line-height:1.5;color:#33301f;outline:none;overflow:auto;cursor:text}
+.text-content ul{margin:4px 0;padding-left:18px}
+.text-content:empty:before{content:'Type anything…';color:rgba(0,0,0,.32)}
+.sticky{border-radius:10px;padding:0;display:flex;flex-direction:column;cursor:grab}
+.sticky:active{cursor:grabbing}
+.sticky-bar{display:flex;align-items:center;gap:6px;padding:7px 8px;opacity:0;transition:opacity .12s}
+.sticky:hover .sticky-bar,.sticky:focus-within .sticky-bar{opacity:1}
+.swatch{width:13px;height:13px;border-radius:999px;border:1px solid rgba(0,0,0,.15);cursor:pointer;padding:0}
+.fmt-btn{width:20px;height:20px;border-radius:5px;border:none;background:rgba(0,0,0,.06);font-size:11px;font-weight:700;color:#3d3527;cursor:pointer;line-height:1}
+.fmt-btn:hover{background:rgba(0,0,0,.12)}
+.fmt-btn.italic{font-style:italic}
+.sticky-text{flex:1;padding:2px 14px 14px;font-size:13.5px;line-height:1.5;color:#33301f;outline:none;overflow:auto}
+.sticky-text ul{margin:4px 0;padding-left:18px}
+.sticky-text:empty:before{content:'Type a note…';color:rgba(0,0,0,.32)}
+.linkcard{background:#fff;border-radius:10px;overflow:hidden;cursor:grab;display:flex;flex-direction:column}
+.linkcard:active{cursor:grabbing}
+.linkcard .thumb{flex:1;background:repeating-linear-gradient(45deg,#efece5,#efece5 8px,#e7e2d4 8px,#e7e2d4 16px);display:flex;align-items:center;justify-content:center;font:11px ui-monospace,monospace;color:#a39c8a}
+.linkcard .meta{padding:9px 11px;border-top:1px solid #f0ece1}
+.linkcard .title{font-size:12.5px;font-weight:600;color:#241f14;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.linkcard .url{font-size:10.5px;color:#a39c8a;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.linkcard a{color:inherit;text-decoration:none}
+.link-edit{display:flex;flex-direction:column;gap:8px;height:100%;box-sizing:border-box;padding:14px;justify-content:center;background:#fff}
+.link-edit input{border:1px solid #ddd3ba;border-radius:7px;padding:8px 9px;font-size:12.5px;font-family:inherit;outline:none}
+.link-edit input:focus{border-color:#3d3527}
+.link-edit-hint{font-size:10.5px;color:#a39c8a}
+.imgcard{border-radius:10px;overflow:hidden;cursor:grab}
+.imgcard:active{cursor:grabbing}
+.imgcard-fill{width:100%;height:100%;background-size:cover;background-position:center;background-color:#efece5;pointer-events:none}
+.toolbar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:4px;background:#fff;border:1px solid #ece6d9;border-radius:13px;padding:6px;box-shadow:0 10px 28px rgba(60,50,20,.12);z-index:15}
+.tool-btn{border:none;background:none;padding:9px 14px;border-radius:9px;font-size:12.5px;font-weight:600;color:#5c5544;cursor:pointer;white-space:nowrap}
+.tool-btn:hover{background:#f3eee1}
+.zoompill{position:absolute;right:20px;bottom:22px;display:flex;align-items:center;gap:2px;background:#fff;border:1px solid #ece6d9;border-radius:13px;padding:6px;box-shadow:0 10px 28px rgba(60,50,20,.12);z-index:15}
+.zoom-btn{width:28px;height:28px;border:none;background:none;border-radius:8px;font-size:15px;color:#5c5544;cursor:pointer}
+.zoom-btn:hover{background:#f3eee1}
+.zoom-pct{font-size:11.5px;color:#8a8271;width:42px;text-align:center;cursor:pointer;user-select:none}
+.mapcard{background:#fff;position:relative}
+.map-topbar{position:absolute;top:8px;left:8px;right:8px;z-index:5;display:flex;gap:6px}
+.map-drag-handle{flex:none;width:34px;height:34px;border-radius:8px;background:#fff;border:1px solid #ece6d9;box-shadow:0 4px 12px rgba(60,50,20,.12);display:flex;align-items:center;justify-content:center;cursor:grab;font-size:15px;color:#5c5544}
+.map-drag-handle:active{cursor:grabbing}
+.map-search{flex:1;min-width:0}
+.map-search input{width:100%;box-sizing:border-box;border:1px solid #ece6d9;border-radius:8px;padding:8px 10px;font-size:12.5px;font-family:inherit;box-shadow:0 4px 12px rgba(60,50,20,.12);outline:none}
+.map-el{position:absolute;inset:0}
+.map-pin{width:22px;height:22px;border-radius:50%;background:#3d3527;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.35);border:2px solid #fff}
+.map-stops{position:absolute;left:8px;right:8px;bottom:8px;max-height:44%;overflow:auto;background:rgba(255,255,255,.97);border-radius:9px;box-shadow:0 6px 16px rgba(60,50,20,.15);padding:5px;z-index:5}
+.stop-row{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:6px;cursor:grab}
+.stop-row:hover{background:#f3eee1}
+.stop-num{width:18px;height:18px;border-radius:50%;background:#3d3527;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.stop-name{flex:1;font-size:12.5px;color:#33301f;outline:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stop-del{border:none;background:none;color:#b3ab99;font-size:14px;cursor:pointer;padding:2px 4px;border-radius:5px;flex:none}
+.stop-del:hover{background:#e4dcc8;color:#6b5f42}
+.map-route-summary{padding:6px 8px 2px;font-size:11px;color:#8a8271;border-top:1px solid #ece6d9;margin-top:2px}
+.dropghost{position:absolute;inset:0;border:2px dashed #c9bd9a;border-radius:0;background:rgba(250,248,244,.6);display:flex;align-items:center;justify-content:center;font-size:13px;color:#8a8271;pointer-events:none;z-index:25}
+@media (max-width:760px){
+.sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(-100%);width:78vw;max-width:260px}
+.sidebar.open{transform:translateX(0)}
+.hamburger{display:flex}
+.sidebar-scrim.show{display:block;position:fixed;inset:0;background:rgba(20,16,8,.28);z-index:19}
+.toolbar{bottom:16px;gap:2px}
+.tool-btn{padding:9px 10px;font-size:11.5px}
+.zoompill{bottom:16px;right:12px}
+}
+</style></helmet>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#faf8f4"/><rect x="30" y="25" width="40" height="34" rx="4" fill="#e8dcae"/><circle cx="50" cy="70" r="8" fill="#3d3527"/></svg></template>
+<div class="app">
+<button class="hamburger" onClick="{{toggleSidebar}}">☰</button>
+<div class="sidebar-scrim {{scrimClass}}" onClick="{{closeSidebar}}"></div>
+<aside class="sidebar {{sidebarClass}}">
+<div class="sidebar-head">Notepad</div>
+<sc-for list="{{boardRows}}" as="b" hint-placeholder-count="1">
+<div class="board-row {{b.rowClass}}" onClick="{{b.onSelect}}">
+<span class="board-name" contentEditable="{{b.editable}}" suppressContentEditableWarning="{{true}}" onBlur="{{b.onRename}}" onKeyDown="{{b.onNameKeyDown}}" dangerouslySetInnerHTML="{{b.nameHtml}}"></span>
+<button class="board-del" onClick="{{b.onDelete}}" hint-placeholder-count="0">×</button>
+</div>
+</sc-for>
+<sc-if value="{{addingBoard}}" hint-placeholder-val="{{false}}">
+<input class="board-add-input" autoFocus="{{true}}" value="{{newBoardName}}" onChange="{{onNewBoardChange}}" onKeyDown="{{onNewBoardKeyDown}}" onBlur="{{onNewBoardBlur}}" placeholder="Board name"></input>
+</sc-if>
+<sc-if value="{{addingBoardNot}}" hint-placeholder-val="{{true}}">
+<div class="board-add" onClick="{{startAddBoard}}">+ New board</div>
+</sc-if>
+<div class="sidebar-footer">Saved locally in this browser</div>
+</aside>
+<main class="canvas-wrap {{panningClass}} {{drawClass}}" ref="{{canvasRef}}" onPointerDown="{{onCanvasDown}}" onPointerMove="{{onCanvasMove}}" onPointerUp="{{onCanvasUp}}" onPointerLeave="{{onCanvasUp}}" onPointerCancel="{{onCanvasUp}}" onDoubleClick="{{onCanvasDoubleClick}}" onWheel="{{onWheel}}" onDrop="{{onDrop}}" onDragOver="{{onDragOver}}">
+<input type="file" ref="{{fileInputRef}}" accept="image/*" style="display:none" onChange="{{onFileChosen}}"></input>
+<div class="grid-bg" style="{{gridStyle}}"></div>
+<div class="world" style="{{worldStyle}}">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="0">
+<sc-if value="{{c.isInk}}" hint-placeholder-val="{{false}}">
+<div class="card inkcard {{c.selClass}}" style="{{c.style}}" onPointerDown="{{c.onDragStart}}" onClick="{{c.onSelect}}">
+<svg class="ink-svg" viewBox="{{c.viewBox}}" preserveAspectRatio="none"><sc-for list="{{c.segments}}" as="seg" hint-placeholder-count="0"><line x1="{{seg.x1}}" y1="{{seg.y1}}" x2="{{seg.x2}}" y2="{{seg.y2}}" stroke="{{c.color}}" strokeWidth="{{seg.width}}" strokeLinecap="round"></line></sc-for></svg>
+<button class="card-del" onClick="{{c.onDelete}}">×</button>
+<div class="resize-handle" onPointerDown="{{c.onResizeStart}}"></div>
+</div>
+</sc-if>
+<sc-if value="{{c.isMap}}" hint-placeholder-val="{{false}}">
+<div class="card mapcard {{c.selClass}}" style="{{c.style}}" onPointerDown="{{c.onDragStart}}" onClick="{{c.onSelect}}">
+<div class="map-topbar"><div class="map-drag-handle" title="Drag to move">⠿</div><div class="map-search" onPointerDown="{{stop}}"><input placeholder="Search a place, press Enter" onKeyDown="{{c.onSearchKeyDown}}"></input></div></div>
+<div class="map-el" ref="{{c.mapRef}}" onPointerDown="{{stop}}"></div>
+<sc-if value="{{c.hasStops}}" hint-placeholder-val="{{false}}">
+<div class="map-stops" onPointerDown="{{stop}}">
+<sc-for list="{{c.stopRows}}" as="st" hint-placeholder-count="0">
+<div class="stop-row" draggable="{{true}}" onDragStart="{{st.onDragStart}}" onDragOver="{{st.onDragOver}}" onDrop="{{st.onDrop}}">
+<span class="stop-num">{{st.num}}</span>
+<span class="stop-name" contentEditable="{{true}}" suppressContentEditableWarning="{{true}}" onBlur="{{st.onRename}}">{{st.name}}</span>
+<button class="stop-del" onClick="{{st.onDelete}}">×</button>
+</div>
+</sc-for>
+<sc-if value="{{c.hasRoute}}" hint-placeholder-val="{{false}}"><div class="map-route-summary">{{c.routeText}}</div></sc-if>
+</div>
+</sc-if>
+<button class="card-del" onClick="{{c.onDelete}}">×</button>
+<div class="resize-handle" onPointerDown="{{c.onResizeStart}}"></div>
+</div>
+</sc-if>
+<sc-if value="{{c.isText}}" hint-placeholder-val="{{false}}">
+<div class="card textcard {{c.selClass}}" style="{{c.style}}" onPointerDown="{{c.onDragStart}}" onClick="{{c.onSelect}}">
+<div class="text-bar" onMouseDown="{{stop}}">
+<button class="fmt-btn" onMouseDown="{{c.onBold}}">B</button>
+<button class="fmt-btn italic" onMouseDown="{{c.onItalic}}">I</button>
+<button class="fmt-btn" onMouseDown="{{c.onList}}">•</button>
+</div>
+<div class="text-content" contentEditable="{{true}}" suppressContentEditableWarning="{{true}}" ref="{{c.textRef}}" onBlur="{{c.onTextBlur}}" onPointerDown="{{stop}}"></div>
+<button class="card-del" onClick="{{c.onDelete}}">×</button>
+<div class="resize-handle" onPointerDown="{{c.onResizeStart}}"></div>
+</div>
+</sc-if>
+<sc-if value="{{c.isSticky}}" hint-placeholder-val="{{false}}">
+<div class="card sticky {{c.selClass}}" style="{{c.style}}" onPointerDown="{{c.onDragStart}}" onClick="{{c.onSelect}}">
+<div class="sticky-bar">
+<sc-for list="{{c.swatches}}" as="sw" hint-placeholder-count="0"><button class="swatch" style="{{sw.style}}" onClick="{{sw.onClick}}"></button></sc-for>
+<span style="flex:1"></span>
+<button class="fmt-btn" onMouseDown="{{c.onBold}}">B</button>
+<button class="fmt-btn italic" onMouseDown="{{c.onItalic}}">I</button>
+<button class="fmt-btn" onMouseDown="{{c.onList}}">•</button>
+</div>
+<div class="sticky-text" contentEditable="{{true}}" suppressContentEditableWarning="{{true}}" ref="{{c.textRef}}" onBlur="{{c.onTextBlur}}" onPointerDown="{{stop}}"></div>
+<button class="card-del" onClick="{{c.onDelete}}">×</button>
+<div class="resize-handle" onPointerDown="{{c.onResizeStart}}"></div>
+</div>
+</sc-if>
+<sc-if value="{{c.isLink}}" hint-placeholder-val="{{false}}">
+<div class="card linkcard {{c.selClass}}" style="{{c.style}}" onPointerDown="{{c.onDragStart}}" onClick="{{c.onSelect}}">
+<sc-if value="{{c.editing}}" hint-placeholder-val="{{false}}">
+<div class="link-edit">
+<input autoFocus="{{true}}" placeholder="Paste a link and press Enter" value="{{c.draftUrl}}" onChange="{{c.onDraftChange}}" onKeyDown="{{c.onDraftKeyDown}}" onBlur="{{c.onDraftBlur}}"></input>
+<div class="link-edit-hint">Enter to save</div>
+</div>
+</sc-if>
+<sc-if value="{{c.editingNot}}" hint-placeholder-val="{{true}}">
+<div class="thumb">link preview</div>
+<a class="meta" href="{{c.href}}" target="_blank" rel="noopener noreferrer" onPointerDown="{{stop}}"><div class="title">{{c.title}}</div><div class="url">{{c.domain}}</div></a>
+</sc-if>
+<button class="card-del" onClick="{{c.onDelete}}">×</button>
+<div class="resize-handle" onPointerDown="{{c.onResizeStart}}"></div>
+</div>
+</sc-if>
+<sc-if value="{{c.isImage}}" hint-placeholder-val="{{false}}">
+<div class="card imgcard {{c.selClass}}" style="{{c.style}}" onPointerDown="{{c.onDragStart}}" onClick="{{c.onSelect}}">
+<div class="imgcard-fill" style="{{c.imgStyle}}"></div>
+<button class="card-del" onClick="{{c.onDelete}}">×</button>
+<div class="resize-handle" onPointerDown="{{c.onResizeStart}}"></div>
+</div>
+</sc-if>
+</sc-for>
+<sc-if value="{{isDrawingLive}}" hint-placeholder-val="{{false}}"><svg class="live-ink"><sc-for list="{{liveSegments}}" as="seg" hint-placeholder-count="0"><line x1="{{seg.x1}}" y1="{{seg.y1}}" x2="{{seg.x2}}" y2="{{seg.y2}}" stroke="#3d3527" strokeWidth="{{seg.width}}" strokeLinecap="round"></line></sc-for></svg></sc-if>
+</div>
+<sc-if value="{{isDragOver}}" hint-placeholder-val="{{false}}"><div class="dropghost">Drop image to add</div></sc-if>
+</main>
+<div class="toolbar">
+<button class="tool-btn" onClick="{{addText}}">+ Text</button>
+<button class="tool-btn" onClick="{{addSticky}}">+ Note</button>
+<button class="tool-btn" onClick="{{addLink}}">+ Link</button>
+<button class="tool-btn" onClick="{{addImage}}">+ Image</button>
+<button class="tool-btn" onClick="{{addMap}}">+ Map</button>
+<button class="tool-btn {{drawActiveClass}}" onClick="{{toggleDraw}}">✎ Draw</button>
+</div>
+<div class="zoompill">
+<button class="zoom-btn" onClick="{{zoomOut}}">−</button>
+<span class="zoom-pct" onClick="{{resetView}}">{{zoomPct}}</span>
+<button class="zoom-btn" onClick="{{zoomIn}}">+</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1200,&quot;height&quot;:760}}">
+const STORAGE_KEY = 'notepad-canvas-v1';
+const DEFAULT_PALETTE = ['oklch(0.9 0.05 85)','oklch(0.9 0.05 150)','oklch(0.9 0.05 320)','oklch(0.9 0.05 230)'];
+const MAPBOX_TOKEN = 'pk.REDACTED_ROTATE_THIS_TOKEN_ON_MAPBOX';
+
+function uid(){ return Math.random().toString(36).slice(2,10); }
+
+function seedData(){
+  const boardId = uid();
+  return {
+    boards: [{ id: boardId, name: 'My Board' }],
+    activeBoardId: boardId,
+    boardData: {
+      [boardId]: {
+        viewport: { x: 80, y: 60, scale: 1 },
+        cards: [
+          { id: uid(), type: 'sticky', x: 40, y: 40, w: 210, h: 180, rotate: -1.5, color: DEFAULT_PALETTE[0], html: '<b>Launch checklist</b><ul><li>Finalize pricing</li><li>Write landing copy</li></ul>' },
+          { id: uid(), type: 'link', x: 300, y: 60, w: 220, h: 150, url: 'https://uxdesign.cc', title: 'uxdesign.cc', domain: 'uxdesign.cc', editing: false },
+          { id: uid(), type: 'sticky', x: 300, y: 260, w: 190, h: 140, rotate: 2, color: DEFAULT_PALETTE[2], html: 'Call Priya re: partnership — Thu 2pm' }
+        ]
+      }
+    }
+  };
+}
+
+class Component extends DCLogic {
+  constructor(props){
+    super(props);
+    let data = null;
+    try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) data = JSON.parse(raw); } catch(e){}
+    if (!data || !data.boards || !data.boards.length) data = seedData();
+    this.state = {
+      boards: data.boards,
+      activeBoardId: data.activeBoardId,
+      boardData: data.boardData,
+      selectedCardId: null,
+      addingBoard: false,
+      newBoardName: '',
+      sidebarOpen: false,
+      isPanning: false,
+      isDraggingCard: false,
+      isResizingCard: false,
+      isDragOver: false,
+      focusCardId: null,
+      drawMode: false,
+      isDrawing: false,
+      livePoints: []
+    };
+    this.canvasRef = React.createRef();
+    this.fileInputRef = React.createRef();
+    this._panStart = null;
+    this._dragStart = null;
+    this._lastPointerWorld = { x: 200, y: 150 };
+    this._pendingImagePos = null;
+    this._mapInstances = {};
+    this._mapRefFns = {};
+    this._dragStopIndex = null;
+  }
+
+  getMapRef(id){
+    if (!this._mapRefFns[id]) this._mapRefFns[id] = (el) => { if (el) this.mountMap(id, el); else this.cleanupMap(id); };
+    return this._mapRefFns[id];
+  }
+
+  mountMap(id, el){
+    if (!el || this._mapInstances[id]) return;
+    if (typeof mapboxgl === 'undefined'){ setTimeout(() => this.mountMap(id, el), 150); return; }
+    if (!mapboxgl.accessToken) mapboxgl.accessToken = MAPBOX_TOKEN;
+    const card = this.activeData().cards.find(c => c.id === id);
+    if (!card) return;
+    const first = card.stops && card.stops[0];
+    const center = first ? [first.lng, first.lat] : [-122.4194, 37.7749];
+    const map = new mapboxgl.Map({ container: el, style: 'mapbox://styles/mapbox/light-v11', center, zoom: 11, attributionControl: false });
+    map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right');
+    this._mapInstances[id] = { map, markers: [] };
+    const ensureRouteLayer = () => {
+      if (!map.getSource('route-' + id)){
+        map.addSource('route-' + id, { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } } });
+      }
+      if (!map.getLayer('route-' + id)){
+        map.addLayer({ id: 'route-' + id, type: 'line', source: 'route-' + id, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#3d3527', 'line-width': 3, 'line-opacity': 0.85 } });
+      }
+    };
+    map.on('load', () => { ensureRouteLayer(); this.syncMapCard(id); });
+    map.on('style.load', () => { ensureRouteLayer(); this.syncMapCard(id); });
+    map.on('click', (e) => this.addStopAtLngLat(id, e.lngLat.lng, e.lngLat.lat));
+  }
+
+  cleanupMap(id){
+    const inst = this._mapInstances[id];
+    if (inst){ try { inst.map.remove(); } catch(e){} delete this._mapInstances[id]; }
+  }
+
+  syncMapCard(id){
+    const inst = this._mapInstances[id];
+    if (!inst || !inst.map.isStyleLoaded()) return;
+    const card = this.activeData().cards.find(c => c.id === id);
+    if (!card) return;
+    inst.markers.forEach(m => m.remove());
+    const stops = card.stops || [];
+    inst.markers = stops.map((stop, i) => {
+      const pinEl = document.createElement('div');
+      pinEl.className = 'map-pin';
+      pinEl.textContent = i + 1;
+      return new mapboxgl.Marker({ element: pinEl }).setLngLat([stop.lng, stop.lat]).addTo(inst.map);
+    });
+    if (stops.length >= 2){
+      this.fetchRoute(id, stops);
+    } else {
+      const src = inst.map.getSource('route-' + id);
+      if (src) src.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [] } });
+      this.updateActiveCards(cards => cards.map(c => c.id === id ? { ...c, routeDistance: null, routeDuration: null } : c));
+    }
+    if (stops.length){
+      const bounds = new mapboxgl.LngLatBounds();
+      stops.forEach(s => bounds.extend([s.lng, s.lat]));
+      inst.map.fitBounds(bounds, { padding: 60, maxZoom: 14, duration: 400 });
+    }
+  }
+
+  fetchRoute(id, stops){
+    const coords = stops.map(s => `${s.lng},${s.lat}`).join(';');
+    const url = `https://api.mapbox.com/directions/v5/mapbox/driving/${coords}?geometries=geojson&overview=full&access_token=${MAPBOX_TOKEN}`;
+    const inst = this._mapInstances[id];
+    if (!inst) return;
+    const reqId = (inst.routeReqId = (inst.routeReqId || 0) + 1);
+    fetch(url).then(r => r.json()).then(data => {
+      const route = data.routes && data.routes[0];
+      const inst2 = this._mapInstances[id];
+      if (!route || !inst2 || inst2.routeReqId !== reqId) return;
+      const applyRoute = () => {
+        const src = inst2.map.getSource('route-' + id);
+        if (!src){ inst2.map.once('idle', applyRoute); return; }
+        src.setData({ type: 'Feature', geometry: route.geometry });
+      };
+      applyRoute();
+      this.updateActiveCards(cards => cards.map(c => c.id === id ? { ...c, routeDistance: route.distance, routeDuration: route.duration } : c));
+    }).catch(() => {});
+  }
+
+  formatRouteSummary(meters, seconds){
+    const miles = meters / 1609.34;
+    const distText = (miles < 10 ? miles.toFixed(1) : Math.round(miles)) + ' mi';
+    let totalMin = Math.round(seconds / 60);
+    const days = Math.floor(totalMin / 1440);
+    const hours = Math.floor((totalMin % 1440) / 60);
+    const mins = totalMin % 60;
+    const parts = [];
+    if (days) parts.push(days + (days === 1 ? ' day' : ' days'));
+    if (hours) parts.push(hours + ' hr');
+    if (mins && !days) parts.push(mins + ' min');
+    const durText = parts.length ? parts.join(' ') : '0 min';
+    return `${distText} · ${durText}`;
+  }
+
+  addMap(){
+    const c = this.viewportCenterWorld();
+    this.addCard({ type: 'map', x: c.x - 240, y: c.y - 180, w: 480, h: 360, stops: [], routeDistance: null, routeDuration: null });
+  }
+
+  addStopAtLngLat(id, lng, lat, name){
+    this.updateActiveCards(cards => cards.map(c => {
+      if (c.id !== id) return c;
+      const stops = [...(c.stops || []), { id: uid(), lng, lat, name: name || ('Stop ' + ((c.stops || []).length + 1)) }];
+      return { ...c, stops };
+    }));
+    requestAnimationFrame(() => this.syncMapCard(id));
+  }
+
+  removeStop(cardId, stopId){
+    this.updateActiveCards(cards => cards.map(c => c.id === cardId ? { ...c, stops: (c.stops || []).filter(s => s.id !== stopId) } : c));
+    requestAnimationFrame(() => this.syncMapCard(cardId));
+  }
+
+  reorderStops(cardId, fromIdx, toIdx){
+    this.updateActiveCards(cards => cards.map(c => {
+      if (c.id !== cardId) return c;
+      const stops = [...c.stops];
+      const [moved] = stops.splice(fromIdx, 1);
+      stops.splice(toIdx, 0, moved);
+      return { ...c, stops };
+    }));
+    requestAnimationFrame(() => this.syncMapCard(cardId));
+  }
+
+  renameStop(cardId, stopId, name){
+    this.updateActiveCards(cards => cards.map(c => c.id === cardId ? { ...c, stops: c.stops.map(s => s.id === stopId ? { ...s, name } : s) } : c));
+  }
+
+  searchAndAddStop(cardId, query){
+    if (!query || !query.trim()) return;
+    const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?limit=1&access_token=${MAPBOX_TOKEN}`;
+    fetch(url).then(r => r.json()).then(data => {
+      const feat = data.features && data.features[0];
+      if (!feat) return;
+      this.addStopAtLngLat(cardId, feat.center[0], feat.center[1], feat.text || feat.place_name);
+    }).catch(() => {});
+  }
+
+  componentDidMount(){
+    window.addEventListener('keydown', this._onKeyDown = (e) => this.onKeyDown(e));
+    window.addEventListener('paste', this._onPaste = (e) => this.onPaste(e));
+  }
+  componentWillUnmount(){
+    window.removeEventListener('keydown', this._onKeyDown);
+    window.removeEventListener('paste', this._onPaste);
+  }
+
+  persist(){
+    const { boards, activeBoardId, boardData } = this.state;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ boards, activeBoardId, boardData })); } catch(e){}
+  }
+
+  activeData(){ return this.state.boardData[this.state.activeBoardId]; }
+
+  updateActiveCards(fn){
+    this.setState(s => {
+      const bd = s.boardData[s.activeBoardId];
+      const cards = fn(bd.cards);
+      return { boardData: { ...s.boardData, [s.activeBoardId]: { ...bd, cards } } };
+    }, () => this.persist());
+  }
+
+  updateViewport(patch){
+    this.setState(s => {
+      const bd = s.boardData[s.activeBoardId];
+      return { boardData: { ...s.boardData, [s.activeBoardId]: { ...bd, viewport: { ...bd.viewport, ...patch } } } };
+    }, () => this.persist());
+  }
+
+  pointFromEvent(e){
+    return { x: e.clientX, y: e.clientY };
+  }
+  pressureFromEvent(e){
+    const p = e.pressure;
+    return (p && p > 0) ? p : 0.5;
+  }
+  mapPressureToWidth(p){
+    return 1.5 + p * 5;
+  }
+  buildSegments(pts){
+    const segs = [];
+    for (let i = 1; i < pts.length; i++){
+      const a = pts[i-1], b = pts[i];
+      segs.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, width: this.mapPressureToWidth(((a.p||0.5)+(b.p||0.5))/2) });
+    }
+    return segs;
+  }
+
+  screenToWorld(sx, sy){
+    const vp = this.activeData().viewport;
+    const rect = this.canvasRef.current.getBoundingClientRect();
+    return { x: (sx - rect.left - vp.x) / vp.scale, y: (sy - rect.top - vp.y) / vp.scale };
+  }
+
+  viewportCenterWorld(){
+    const rect = this.canvasRef.current.getBoundingClientRect();
+    const vp = this.activeData().viewport;
+    return { x: (rect.width/2 - vp.x)/vp.scale, y: (rect.height/2 - vp.y)/vp.scale };
+  }
+
+  selectBoard(id){ this.setState({ activeBoardId: id, selectedCardId: null, sidebarOpen: false }, () => this.persist()); }
+  toggleSidebar(){ this.setState(s => ({ sidebarOpen: !s.sidebarOpen })); }
+  closeSidebar(){ this.setState({ sidebarOpen: false }); }
+
+  startAddBoard(){ this.setState({ addingBoard: true, newBoardName: '' }); }
+  commitAddBoard(){
+    const name = (this.state.newBoardName || '').trim() || 'Untitled board';
+    const id = uid();
+    this.setState(s => ({
+      boards: [...s.boards, { id, name }],
+      boardData: { ...s.boardData, [id]: { viewport: { x: 80, y: 60, scale: 1 }, cards: [] } },
+      activeBoardId: id,
+      addingBoard: false,
+      newBoardName: ''
+    }), () => this.persist());
+  }
+  cancelAddBoard(){ this.setState({ addingBoard: false, newBoardName: '' }); }
+
+  renameBoard(id, name){
+    const clean = (name || '').trim() || 'Untitled board';
+    this.setState(s => ({ boards: s.boards.map(b => b.id === id ? { ...b, name: clean } : b) }), () => this.persist());
+  }
+  deleteBoard(id){
+    this.setState(s => {
+      if (s.boards.length <= 1) return null;
+      const boards = s.boards.filter(b => b.id !== id);
+      const boardData = { ...s.boardData }; delete boardData[id];
+      const activeBoardId = s.activeBoardId === id ? boards[0].id : s.activeBoardId;
+      return { boards, boardData, activeBoardId };
+    }, () => this.persist());
+  }
+
+  addCard(card){
+    const id = uid();
+    this.updateActiveCards(cards => [...cards, { id, ...card }]);
+    this.setState({ selectedCardId: id });
+    return id;
+  }
+
+  addSticky(){
+    const c = this.viewportCenterWorld();
+    const jitter = () => (Math.random()-0.5)*40;
+    this.addStickyAt(c.x - 100 + jitter(), c.y - 85 + jitter());
+  }
+  addStickyAt(x, y, w, h){
+    const id = this.addCard({ type: 'sticky', x, y, w: w || 200, h: h || 150, rotate: (Math.random()*4-2), color: DEFAULT_PALETTE[Math.floor(Math.random()*DEFAULT_PALETTE.length)], html: '' });
+    this.setState({ focusCardId: id });
+  }
+  addText(){
+    const c = this.viewportCenterWorld();
+    this.addTextAt(c.x - 120, c.y - 20);
+  }
+  addTextAt(x, y, w, h){
+    const id = this.addCard({ type: 'text', x, y, w: w || 240, h: h || 60, html: '' });
+    this.setState({ focusCardId: id });
+  }
+  addLink(){
+    const c = this.viewportCenterWorld();
+    this.addCard({ type: 'link', x: c.x - 110, y: c.y - 75, w: 220, h: 150, url: '', title: '', domain: '', editing: true, draftUrl: '' });
+  }
+  addImage(){
+    this._pendingImagePos = this.viewportCenterWorld();
+    if (this.fileInputRef.current) this.fileInputRef.current.click();
+  }
+  onFileChosen(e){
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    this.readImageFile(file, this._pendingImagePos || this.viewportCenterWorld());
+    e.target.value = '';
+  }
+  readImageFile(file, pos){
+    const reader = new FileReader();
+    reader.onload = () => {
+      this.addCard({ type: 'image', x: pos.x - 110, y: pos.y - 85, w: 220, h: 170, src: reader.result });
+    };
+    reader.readAsDataURL(file);
+  }
+
+  commitLinkUrl(id, raw){
+    let url = (raw || '').trim();
+    if (!url) { this.deleteCard(id); return; }
+    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    let domain = url, title = url;
+    try { const u = new URL(url); domain = u.hostname.replace(/^www\./,''); title = domain; } catch(e){}
+    this.updateActiveCards(cards => cards.map(c => c.id === id ? { ...c, url, domain, title, editing: false } : c));
+  }
+
+  deleteCard(id){
+    this.cleanupMap(id);
+    this.updateActiveCards(cards => cards.filter(c => c.id !== id));
+    this.setState(s => ({ selectedCardId: s.selectedCardId === id ? null : s.selectedCardId }));
+  }
+  selectCard(id, e){ if (e) e.stopPropagation(); this.setState({ selectedCardId: id }); }
+  setStickyColor(id, color, e){ if (e) e.stopPropagation(); this.updateActiveCards(cards => cards.map(c => c.id === id ? { ...c, color } : c)); }
+  commitStickyText(id, html){ this.updateActiveCards(cards => cards.map(c => c.id === id ? { ...c, html } : c)); }
+  formatSticky(cmd){ document.execCommand(cmd, false, null); }
+
+  onKeyDown(e){
+    if (e.key === 'Escape'){ this.setState({ selectedCardId: null }); return; }
+    if (!this.state.selectedCardId) return;
+    const ae = document.activeElement;
+    const inField = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
+    if (inField) return;
+    if (e.key === 'Delete'){ e.preventDefault(); this.deleteCard(this.state.selectedCardId); return; }
+    if (e.key === 'Backspace' && !(ae && ae.isContentEditable)){ e.preventDefault(); this.deleteCard(this.state.selectedCardId); }
+  }
+
+  onPaste(e){
+    const ae = document.activeElement;
+    if (ae && (ae.isContentEditable || ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
+    if (!this.canvasRef.current) return;
+    const items = e.clipboardData && e.clipboardData.items;
+    const pos = this._lastPointerWorld || this.viewportCenterWorld();
+    if (items){
+      for (const item of items){
+        if (item.type && item.type.indexOf('image') === 0){
+          const file = item.getAsFile();
+          if (file){ e.preventDefault(); this.readImageFile(file, pos); return; }
+        }
+      }
+    }
+    const files = e.clipboardData && e.clipboardData.files;
+    if (files && files.length && files[0].type.indexOf('image') === 0){
+      e.preventDefault(); this.readImageFile(files[0], pos); return;
+    }
+    const text = e.clipboardData ? e.clipboardData.getData('text') : '';
+    if (!text) return;
+    const trimmed = text.trim();
+    if (/^https?:\/\/\S+$/i.test(trimmed) || /^www\.\S+\.\S+$/i.test(trimmed)){
+      const id = this.addCard({ type: 'link', x: pos.x - 110, y: pos.y - 75, w: 220, h: 150, editing: false, url: '', title: '', domain: '' });
+      this.commitLinkUrl(id, trimmed);
+    } else {
+      this.addCard({ type: 'sticky', x: pos.x - 100, y: pos.y - 85, w: 210, h: 180, rotate: (Math.random()*4-2), color: DEFAULT_PALETTE[Math.floor(Math.random()*DEFAULT_PALETTE.length)], html: trimmed.replace(/</g,'&lt;') });
+    }
+  }
+
+  onDragOver(e){ e.preventDefault(); this.setState({ isDragOver: true }); }
+  onDrop(e){
+    e.preventDefault();
+    this.setState({ isDragOver: false });
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file && file.type.indexOf('image') === 0){
+      const pos = this.screenToWorld(e.clientX, e.clientY);
+      this.readImageFile(file, pos);
+    }
+  }
+
+  startCardResize(id, e){
+    e.stopPropagation();
+    this.selectCard(id, null);
+    const pt = this.pointFromEvent(e);
+    const card = this.activeData().cards.find(c => c.id === id);
+    this._resizeStart = { sx: pt.x, sy: pt.y, w: card.w, h: card.h, id };
+    this.setState({ isResizingCard: true });
+  }
+
+  startCardDrag(id, e){
+    if (e.target.closest && e.target.closest('.sticky-text, .text-content, .map-el, input, textarea, button, a')) return;
+    e.stopPropagation();
+    this.selectCard(id, null);
+    const pt = this.pointFromEvent(e);
+    const card = this.activeData().cards.find(c => c.id === id);
+    this._dragStart = { sx: pt.x, sy: pt.y, cx: card.x, cy: card.y, id };
+    this.setState({ isDraggingCard: true });
+  }
+
+  toggleDraw(){ this.setState(s => ({ drawMode: !s.drawMode, selectedCardId: null })); }
+
+  onCanvasDown(e){
+    if (e.target.closest && e.target.closest('.card')) return;
+    if (this.state.drawMode){
+      const pt = this.pointFromEvent(e);
+      const world = this.screenToWorld(pt.x, pt.y);
+      world.p = this.pressureFromEvent(e);
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch(err){}
+      this.setState({ isDrawing: true, livePoints: [world], selectedCardId: null });
+      return;
+    }
+    this.setState({ selectedCardId: null });
+    const pt = this.pointFromEvent(e);
+    const vp = this.activeData().viewport;
+    this._panStart = { sx: pt.x, sy: pt.y, vx: vp.x, vy: vp.y };
+    this._downWorld = this.screenToWorld(pt.x, pt.y);
+    this._movedDuringPan = false;
+    this.setState({ isPanning: true });
+  }
+
+  onCanvasMove(e){
+    const pt = this.pointFromEvent(e);
+    if (this.canvasRef.current) this._lastPointerWorld = this.screenToWorld(pt.x, pt.y);
+    if (this.state.isDrawing){
+      const world = this._lastPointerWorld;
+      const pressure = this.pressureFromEvent(e);
+      const vp = this.activeData().viewport;
+      this.setState(s => {
+        const pts = s.livePoints;
+        const last = pts[pts.length - 1];
+        const dx = world.x - last.x, dy = world.y - last.y;
+        const minDist = 2 / vp.scale;
+        if (dx * dx + dy * dy < minDist * minDist) return null;
+        return { livePoints: [...pts, { x: world.x, y: world.y, p: pressure }] };
+      });
+      return;
+    }
+    if (this.state.isResizingCard && this._resizeStart){
+      const vp = this.activeData().viewport;
+      const dx = (pt.x - this._resizeStart.sx) / vp.scale;
+      const dy = (pt.y - this._resizeStart.sy) / vp.scale;
+      const id = this._resizeStart.id;
+      const nw = Math.max(140, this._resizeStart.w + dx);
+      const nh = Math.max(110, this._resizeStart.h + dy);
+      this.setState(s => {
+        const bd = s.boardData[s.activeBoardId];
+        const cards = bd.cards.map(c => c.id === id ? { ...c, w: nw, h: nh } : c);
+        return { boardData: { ...s.boardData, [s.activeBoardId]: { ...bd, cards } } };
+      });
+      if (this._mapInstances[id]) requestAnimationFrame(() => { try { this._mapInstances[id].map.resize(); } catch(e){} });
+      return;
+    }
+    if (this.state.isDraggingCard && this._dragStart){
+      const vp = this.activeData().viewport;
+      const dx = (pt.x - this._dragStart.sx) / vp.scale;
+      const dy = (pt.y - this._dragStart.sy) / vp.scale;
+      const id = this._dragStart.id;
+      const nx = this._dragStart.cx + dx, ny = this._dragStart.cy + dy;
+      this.setState(s => {
+        const bd = s.boardData[s.activeBoardId];
+        const cards = bd.cards.map(c => c.id === id ? { ...c, x: nx, y: ny } : c);
+        return { boardData: { ...s.boardData, [s.activeBoardId]: { ...bd, cards } } };
+      });
+      return;
+    }
+    if (this.state.isPanning && this._panStart){
+      const dx = pt.x - this._panStart.sx, dy = pt.y - this._panStart.sy;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) this._movedDuringPan = true;
+      this.updateViewport({ x: this._panStart.vx + dx, y: this._panStart.vy + dy });
+    }
+  }
+
+  onCanvasUp(){
+    if (this.state.isDrawing){ this.finishDrawing(); return; }
+    if (this.state.isDraggingCard || this.state.isResizingCard) this.persist();
+    this._dragStart = null; this._panStart = null; this._resizeStart = null; this._downWorld = null;
+    this.setState({ isPanning: false, isDraggingCard: false, isResizingCard: false });
+  }
+
+  finishDrawing(){
+    const pts = this.state.livePoints;
+    if (pts.length > 1){
+      const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+      const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+      const pad = 12;
+      const w = Math.max(24, maxX - minX + pad * 2), h = Math.max(24, maxY - minY + pad * 2);
+      const x = minX - pad, y = minY - pad;
+      const localPts = pts.map(p => ({ x: p.x - x, y: p.y - y, p: p.p }));
+      const segments = this.buildSegments(localPts);
+      this.addCard({ type: 'ink', x, y, w, h, origW: w, origH: h, segments, color: '#3d3527' });
+    }
+    this.setState({ isDrawing: false, livePoints: [] });
+  }
+
+  onCanvasDoubleClick(e){
+    if (e.target.closest && e.target.closest('.card')) return;
+    const pt = this.pointFromEvent(e);
+    const world = this.screenToWorld(pt.x, pt.y);
+    this.addTextAt(world.x - 8, world.y - 8);
+  }
+
+  onWheel(e){
+    if (e.target.closest && e.target.closest('.map-el')) return;
+    e.preventDefault();
+    const vp = this.activeData().viewport;
+    if (e.ctrlKey || e.metaKey){
+      const rect = this.canvasRef.current.getBoundingClientRect();
+      const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+      const factor = Math.exp(-e.deltaY * 0.01);
+      const newScale = Math.min(3, Math.max(0.2, vp.scale * factor));
+      const wx = (sx - vp.x) / vp.scale, wy = (sy - vp.y) / vp.scale;
+      this.updateViewport({ scale: newScale, x: sx - wx * newScale, y: sy - wy * newScale });
+    } else {
+      this.updateViewport({ x: vp.x - e.deltaX, y: vp.y - e.deltaY });
+    }
+  }
+
+  zoomBy(factor){
+    const vp = this.activeData().viewport;
+    const rect = this.canvasRef.current.getBoundingClientRect();
+    const sx = rect.width/2, sy = rect.height/2;
+    const newScale = Math.min(3, Math.max(0.2, vp.scale * factor));
+    const wx = (sx - vp.x)/vp.scale, wy = (sy - vp.y)/vp.scale;
+    this.updateViewport({ scale: newScale, x: sx - wx*newScale, y: sy - wy*newScale });
+  }
+  resetView(){ this.updateViewport({ x: 80, y: 60, scale: 1 }); }
+
+  renderVals(){
+    const s = this.state;
+    const bd = this.activeData();
+    const vp = bd.viewport;
+    const stop = (e) => e.stopPropagation();
+
+    const boardRows = s.boards.map(b => ({
+      rowClass: b.id === s.activeBoardId ? 'active' : '',
+      editable: b.id === s.activeBoardId,
+      nameHtml: { __html: b.name.replace(/</g,'&lt;') },
+      onSelect: () => this.selectBoard(b.id),
+      onRename: (e) => this.renameBoard(b.id, e.currentTarget.textContent),
+      onNameKeyDown: (e) => { if (e.key === 'Enter'){ e.preventDefault(); e.currentTarget.blur(); } },
+      onDelete: (e) => { e.stopPropagation(); this.deleteBoard(b.id); }
+    }));
+
+    const cards = bd.cards.map(c => {
+      const style = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;` +
+        (c.type === 'sticky' ? `background:${c.color};transform:rotate(${c.rotate||0}deg);` : '');
+      const base = {
+        id: c.id,
+        isText: c.type === 'text', isSticky: c.type === 'sticky', isLink: c.type === 'link', isImage: c.type === 'image', isMap: c.type === 'map', isInk: c.type === 'ink',
+        selClass: s.selectedCardId === c.id ? 'selected' : '',
+        style,
+        onDragStart: (e) => this.startCardDrag(c.id, e),
+        onSelect: (e) => this.selectCard(c.id, e),
+        onDelete: (e) => { e.stopPropagation(); this.deleteCard(c.id); },
+        onResizeStart: (e) => this.startCardResize(c.id, e)
+      };
+      if (c.type === 'ink'){
+        return { ...base,
+          viewBox: `0 0 ${c.origW || c.w} ${c.origH || c.h}`,
+          segments: c.segments || [],
+          color: c.color || '#3d3527'
+        };
+      }
+      if (c.type === 'map'){
+        const stops = c.stops || [];
+        return { ...base,
+          mapRef: this.getMapRef(c.id),
+          hasStops: stops.length > 0,
+          hasRoute: c.routeDistance != null,
+          routeText: c.routeDistance != null ? this.formatRouteSummary(c.routeDistance, c.routeDuration) : '',
+          onSearchKeyDown: (e) => { if (e.key === 'Enter'){ this.searchAndAddStop(c.id, e.target.value); e.target.value = ''; } },
+          stopRows: stops.map((st, idx) => ({
+            num: idx + 1,
+            name: st.name,
+            onDelete: (e) => { e.stopPropagation(); this.removeStop(c.id, st.id); },
+            onRename: (e) => this.renameStop(c.id, st.id, e.currentTarget.textContent),
+            onDragStart: (e) => { this._dragStopIndex = idx; e.dataTransfer.effectAllowed = 'move'; },
+            onDragOver: (e) => e.preventDefault(),
+            onDrop: (e) => { e.preventDefault(); const from = this._dragStopIndex; if (from == null || from === idx) return; this.reorderStops(c.id, from, idx); this._dragStopIndex = null; }
+          }))
+        };
+      }
+      if (c.type === 'text'){
+        return { ...base,
+          textRef: (el) => { if (!el) return; if (el.dataset.hydratedHtml !== c.html){ el.innerHTML = c.html || ''; el.dataset.hydratedHtml = c.html || ''; } if (s.focusCardId === c.id){ el.focus(); requestAnimationFrame(() => this.setState({ focusCardId: null })); } },
+          onTextBlur: (e) => this.commitStickyText(c.id, e.currentTarget.innerHTML),
+          onBold: (e) => { e.preventDefault(); stop(e); this.formatSticky('bold'); },
+          onItalic: (e) => { e.preventDefault(); stop(e); this.formatSticky('italic'); },
+          onList: (e) => { e.preventDefault(); stop(e); this.formatSticky('insertUnorderedList'); }
+        };
+      }
+      if (c.type === 'sticky'){
+        return { ...base,
+          textRef: (el) => { if (!el) return; if (el.dataset.hydratedHtml !== c.html){ el.innerHTML = c.html || ''; el.dataset.hydratedHtml = c.html || ''; } if (s.focusCardId === c.id){ el.focus(); requestAnimationFrame(() => this.setState({ focusCardId: null })); } },
+          onTextBlur: (e) => this.commitStickyText(c.id, e.currentTarget.innerHTML),
+          onBold: (e) => { e.preventDefault(); stop(e); this.formatSticky('bold'); },
+          onItalic: (e) => { e.preventDefault(); stop(e); this.formatSticky('italic'); },
+          onList: (e) => { e.preventDefault(); stop(e); this.formatSticky('insertUnorderedList'); },
+          swatches: DEFAULT_PALETTE.map(color => ({ style: `background:${color}`, onClick: (e) => this.setStickyColor(c.id, color, e) }))
+        };
+      }
+      if (c.type === 'link'){
+        return { ...base,
+          editing: !!c.editing, editingNot: !c.editing,
+          draftUrl: c.draftUrl || '',
+          href: c.url || '#',
+          title: c.title || c.domain,
+          domain: c.domain,
+          onDraftChange: (e) => { const v = e.target.value; this.updateActiveCards(cards => cards.map(cc => cc.id === c.id ? { ...cc, draftUrl: v } : cc)); },
+          onDraftKeyDown: (e) => { if (e.key === 'Enter'){ this.commitLinkUrl(c.id, e.currentTarget.value); } if (e.key === 'Escape'){ this.deleteCard(c.id); } },
+          onDraftBlur: (e) => { if (c.editing) this.commitLinkUrl(c.id, e.currentTarget.value); }
+        };
+      }
+      return { ...base, imgStyle: `background-image:url(${c.src})` };
+    });
+
+    return {
+      sidebarClass: s.sidebarOpen ? 'open' : '',
+      scrimClass: s.sidebarOpen ? 'show' : '',
+      toggleSidebar: () => this.toggleSidebar(),
+      closeSidebar: () => this.closeSidebar(),
+      boardRows,
+      addingBoard: s.addingBoard,
+      addingBoardNot: !s.addingBoard,
+      newBoardName: s.newBoardName,
+      onNewBoardChange: (e) => this.setState({ newBoardName: e.target.value }),
+      onNewBoardKeyDown: (e) => { if (e.key === 'Enter') this.commitAddBoard(); if (e.key === 'Escape') this.cancelAddBoard(); },
+      onNewBoardBlur: () => this.commitAddBoard(),
+      startAddBoard: () => this.startAddBoard(),
+      canvasRef: this.canvasRef,
+      fileInputRef: this.fileInputRef,
+      panningClass: s.isPanning ? 'panning' : '',
+      onCanvasDown: (e) => this.onCanvasDown(e),
+      onCanvasMove: (e) => this.onCanvasMove(e),
+      onCanvasUp: () => this.onCanvasUp(),
+      onCanvasDoubleClick: (e) => this.onCanvasDoubleClick(e),
+      onWheel: (e) => this.onWheel(e),
+      onDrop: (e) => this.onDrop(e),
+      onDragOver: (e) => this.onDragOver(e),
+      onFileChosen: (e) => this.onFileChosen(e),
+      isDragOver: s.isDragOver,
+      worldStyle: `transform: translate(${vp.x}px,${vp.y}px) scale(${vp.scale})`,
+      gridStyle: `background-size:${24*vp.scale}px ${24*vp.scale}px;background-position:${vp.x}px ${vp.y}px`,
+      cards,
+      stop,
+      addText: () => this.addText(),
+      addSticky: () => this.addSticky(),
+      addLink: () => this.addLink(),
+      addImage: () => this.addImage(),
+      addMap: () => this.addMap(),
+      toggleDraw: () => this.toggleDraw(),
+      drawActiveClass: s.drawMode ? 'active' : '',
+      drawClass: s.drawMode ? 'drawing' : '',
+      isDrawingLive: s.isDrawing && s.livePoints.length > 1,
+      liveSegments: s.isDrawing ? this.buildSegments(s.livePoints) : [],
+      zoomIn: () => this.zoomBy(1.2),
+      zoomOut: () => this.zoomBy(1/1.2),
+      resetView: () => this.resetView(),
+      zoomPct: Math.round(vp.scale * 100) + '%'
+    };
+  }
+}
+</script>
+</body>
+</html>

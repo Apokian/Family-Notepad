@@ -1,0 +1,10 @@
+**/__pycache__/
+**/*.pyc
+backend/.venv/
+backend/uploads/
+backend/.env
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+.git/
+Digital notepad with canvas/
