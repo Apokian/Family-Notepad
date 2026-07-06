@@ -1,6 +1,6 @@
 # Notepad Canvas — Backend
 
-FastAPI + PostgreSQL backend for the Notepad Canvas app. No auth in this version — every client shares the same boards (see the project root README for why).
+FastAPI + PostgreSQL backend for the Notepad Canvas app. Every client shares the same boards — there's no per-user auth, only an optional shared username/password gate (see the project root README for why, and for deployment steps).
 
 ## Setup
 
@@ -26,6 +26,10 @@ uvicorn app.main:app --reload --port 8000
 
 Tables are created automatically on startup (no migrations yet — see below), and a default board is seeded the first time the database is empty.
 
+## Optional password gate
+
+Set `AUTH_USERNAME` and `AUTH_PASSWORD` (in `.env` or as host env vars) to require HTTP Basic Auth on every request — API, uploads, WebSocket, and the served frontend alike. Leave both unset (the local default) and the app stays fully open, which is what you want for local dev. The WebSocket handshake can't receive custom headers from browser JS, but browsers automatically forward cached Basic Auth credentials to same-origin WebSocket connections once the user has authenticated on the page, so no extra login step is needed there.
+
 ## API shape
 
 - `GET /api/boards` — list boards (id, name)
@@ -39,7 +43,7 @@ Tables are created automatically on startup (no migrations yet — see below), a
 
 ## Known simplifications (call these out before real production use)
 
-- **No auth.** Every board is visible/editable by anyone who can reach the API. Fine for local/personal use; add real auth before exposing this publicly.
+- **Shared password, not per-user auth.** Everyone who knows the one username/password can see and edit every board. Fine for a household; not a substitute for real accounts if that ever matters.
 - **No Alembic migrations.** Schema is created via `Base.metadata.create_all` on startup. Fine while the schema is still moving; add Alembic once it stabilizes.
 - **Local disk image storage**, not S3/Cloud Storage — files live under `UPLOAD_DIR` and are served directly by FastAPI's `StaticFiles`.
 - **In-memory WebSocket rooms** — works for one backend process. Would need a Redis (or similar) pub/sub layer to run more than one backend instance behind a load balancer.
