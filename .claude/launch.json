@@ -7,7 +7,7 @@
       "runtimeArgs": [
         "-NoProfile",
         "-Command",
-        "$env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path','User'); Set-Location 'C:\\Users\\Daryl\\Downloads\\New folder\\backend'; .\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --port 8000"
+        "$env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path','User'); Set-Location 'C:\\Users\\Daryl\\Projects\\notepad-canvas\\backend'; .\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --port 8000"
       ],
       "port": 8000
     },
@@ -17,7 +17,7 @@
       "runtimeArgs": [
         "-NoProfile",
         "-Command",
-        "$env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path','User'); Set-Location 'C:\\Users\\Daryl\\Downloads\\New folder\\frontend'; npm run dev"
+        "$env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path','User'); Set-Location 'C:\\Users\\Daryl\\Projects\\notepad-canvas\\frontend'; npm run dev"
       ],
       "port": 5173
     }
