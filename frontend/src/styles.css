@@ -36,7 +36,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:'Inter',system-ui,san
 .textcard:hover,.textcard.selected{outline:1px dashed rgba(61,53,39,.35);outline-offset:6px}
 .text-bar{position:absolute;left:0;top:-34px;display:flex;align-items:center;gap:4px;background:#fff;border:1px solid #ece6d9;border-radius:9px;padding:4px;box-shadow:0 6px 16px rgba(60,50,20,.1);opacity:0;transition:opacity .12s;pointer-events:none}
 .textcard:hover .text-bar,.textcard:focus-within .text-bar{opacity:1;pointer-events:auto}
-.text-content{width:100%;height:100%;box-sizing:border-box;padding:6px 8px;font-size:14.5px;line-height:1.5;color:#33301f;outline:none;overflow:auto;cursor:text}
+.text-content{width:100%;height:100%;box-sizing:border-box;padding:6px 8px;font-size:14.5px;line-height:1.5;color:#33301f;outline:none;overflow:auto;cursor:text;transform:translateZ(0)}
 .text-content ul{margin:4px 0;padding-left:18px}
 .text-content:empty:before{content:'Type anything…';color:rgba(0,0,0,.32)}
 .sticky{border-radius:10px;padding:0;display:flex;flex-direction:column;cursor:grab}
@@ -47,7 +47,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:'Inter',system-ui,san
 .fmt-btn{width:20px;height:20px;border-radius:5px;border:none;background:rgba(0,0,0,.06);font-size:11px;font-weight:700;color:#3d3527;cursor:pointer;line-height:1}
 .fmt-btn:hover{background:rgba(0,0,0,.12)}
 .fmt-btn.italic{font-style:italic}
-.sticky-text{flex:1;padding:2px 14px 14px;font-size:13.5px;line-height:1.5;color:#33301f;outline:none;overflow:auto}
+.sticky-text{flex:1;padding:2px 14px 14px;font-size:13.5px;line-height:1.5;color:#33301f;outline:none;overflow:auto;transform:translateZ(0)}
 .sticky-text ul{margin:4px 0;padding-left:18px}
 .sticky-text:empty:before{content:'Type a note…';color:rgba(0,0,0,.32)}
 .linkcard{background:#fff;border-radius:10px;overflow:hidden;cursor:grab;display:flex;flex-direction:column}
