@@ -41,6 +41,14 @@ export function buildSegments(pts) {
   return segs
 }
 
+// BoardView recreates onDragStart/onSelect/etc. as fresh closures every render,
+// so a plain React.memo would never skip a re-render (props always "differ").
+// Those closures are stable in behavior even when their reference isn't, so it's
+// safe to compare only the props that actually affect what a card renders.
+export function cardPropsEqual(prev, next) {
+  return prev.card === next.card && prev.selected === next.selected && prev.focus === next.focus
+}
+
 export function colorForClientId(id) {
   let hash = 0
   for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) | 0

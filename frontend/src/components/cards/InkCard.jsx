@@ -1,4 +1,7 @@
-export default function InkCard({ card, selected, onDragStart, onSelect, onDelete, onResizeStart }) {
+import { memo } from 'react'
+import { cardPropsEqual } from '../../canvasMath.js'
+
+function InkCard({ card, selected, onDragStart, onSelect, onDelete, onResizeStart }) {
   const style = { left: card.x, top: card.y, width: card.w, height: card.h }
   const viewBox = `0 0 ${card.origW || card.w} ${card.origH || card.h}`
   return (
@@ -22,3 +25,5 @@ export default function InkCard({ card, selected, onDragStart, onSelect, onDelet
     </div>
   )
 }
+
+export default memo(InkCard, cardPropsEqual)

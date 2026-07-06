@@ -78,7 +78,7 @@ async def _handle_card_add(board_id: str, msg: dict):
         session.add(row)
         await session.commit()
         out = card_to_dict(row)
-    await manager.broadcast(board_id, {"type": "card:add", "card": out})
+    await manager.broadcast(board_id, {"type": "card:add", "card": out, "clientId": msg.get("clientId")})
 
 
 async def _handle_card_update(board_id: str, msg: dict):
@@ -98,7 +98,7 @@ async def _handle_card_update(board_id: str, msg: dict):
             row.data = {**(row.data or {}), **data_patch}
         await session.commit()
         out = card_to_dict(row)
-    await manager.broadcast(board_id, {"type": "card:update", "card": out})
+    await manager.broadcast(board_id, {"type": "card:update", "card": out, "clientId": msg.get("clientId")})
 
 
 async def _handle_card_delete(board_id: str, msg: dict):
@@ -110,4 +110,4 @@ async def _handle_card_delete(board_id: str, msg: dict):
         if row and row.board_id == board_id:
             await session.delete(row)
             await session.commit()
-    await manager.broadcast(board_id, {"type": "card:delete", "id": cid})
+    await manager.broadcast(board_id, {"type": "card:delete", "id": cid, "clientId": msg.get("clientId")})

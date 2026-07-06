@@ -44,6 +44,13 @@ export function useBoardData(boardId) {
 
       ws.onmessage = (event) => {
         const msg = JSON.parse(event.data)
+        // The server broadcasts to every connection in the room, including the
+        // sender, so its own edits echo back. Applying that echo would overwrite
+        // whatever the user has done locally since sending it (e.g. dragged
+        // further while the round-trip was in flight) — a visible stutter tied
+        // to network latency. Local optimistic state is already correct, so
+        // self-originated messages are just acknowledgements: skip re-applying them.
+        if (msg.clientId === clientIdRef.current) return
         if (msg.type === 'card:add' || msg.type === 'card:update') {
           setCards((prev) => {
             const idx = prev.findIndex((c) => c.id === msg.card.id)
@@ -109,7 +116,7 @@ export function useBoardData(boardId) {
   const addCard = useCallback(
     (card) => {
       setCards((prev) => [...prev, card])
-      send({ type: 'card:add', card })
+      send({ type: 'card:add', card, clientId: clientIdRef.current })
     },
     [send],
   )
@@ -120,7 +127,7 @@ export function useBoardData(boardId) {
 
   const sendCardUpdate = useCallback(
     (id, patch) => {
-      send({ type: 'card:update', id, patch })
+      send({ type: 'card:update', id, patch, clientId: clientIdRef.current })
     },
     [send],
   )
@@ -136,7 +143,7 @@ export function useBoardData(boardId) {
   const deleteCard = useCallback(
     (id) => {
       setCards((prev) => prev.filter((c) => c.id !== id))
-      send({ type: 'card:delete', id })
+      send({ type: 'card:delete', id, clientId: clientIdRef.current })
     },
     [send],
   )

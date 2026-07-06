@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
+import { cardPropsEqual } from '../../canvasMath.js'
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN
 
@@ -19,7 +20,7 @@ function formatRouteSummary(meters, seconds) {
   return `${distText} · ${durText}`
 }
 
-export default function MapCard({
+function MapCard({
   card,
   selected,
   onDragStart,
@@ -269,3 +270,5 @@ export default function MapCard({
     </div>
   )
 }
+
+export default memo(MapCard, cardPropsEqual)

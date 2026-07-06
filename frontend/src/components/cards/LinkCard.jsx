@@ -1,4 +1,7 @@
-export default function LinkCard({ card, selected, onDragStart, onSelect, onDelete, onResizeStart }) {
+import { memo } from 'react'
+import { cardPropsEqual } from '../../canvasMath.js'
+
+function LinkCard({ card, selected, onDragStart, onSelect, onDelete, onResizeStart }) {
   const style = { left: card.x, top: card.y, width: card.w, height: card.h }
   return (
     <div className={`card linkcard ${selected ? 'selected' : ''}`} style={style} onPointerDown={onDragStart} onClick={onSelect}>
@@ -17,6 +20,8 @@ export default function LinkCard({ card, selected, onDragStart, onSelect, onDele
     </div>
   )
 }
+
+export default memo(LinkCard, cardPropsEqual)
 
 export function LinkEditCard({ x, y, w, h, onCommit, onCancel }) {
   const style = { left: x, top: y, width: w, height: h }

@@ -1,4 +1,7 @@
-export default function TextCard({ card, selected, focus, onFocusHandled, onDragStart, onSelect, onDelete, onResizeStart, onTextBlur, onFormat }) {
+import { memo } from 'react'
+import { cardPropsEqual } from '../../canvasMath.js'
+
+function TextCard({ card, selected, focus, onFocusHandled, onDragStart, onSelect, onDelete, onResizeStart, onTextBlur, onFormat }) {
   const style = { left: card.x, top: card.y, width: card.w, height: card.h }
 
   const textRef = (el) => {
@@ -33,3 +36,5 @@ export default function TextCard({ card, selected, focus, onFocusHandled, onDrag
     </div>
   )
 }
+
+export default memo(TextCard, cardPropsEqual)

@@ -1,6 +1,7 @@
-import { DEFAULT_PALETTE } from '../../canvasMath.js'
+import { memo } from 'react'
+import { DEFAULT_PALETTE, cardPropsEqual } from '../../canvasMath.js'
 
-export default function StickyCard({ card, selected, focus, onFocusHandled, onDragStart, onSelect, onDelete, onResizeStart, onTextBlur, onFormat, onColor }) {
+function StickyCard({ card, selected, focus, onFocusHandled, onDragStart, onSelect, onDelete, onResizeStart, onTextBlur, onFormat, onColor }) {
   const style = {
     left: card.x,
     top: card.y,
@@ -54,3 +55,5 @@ export default function StickyCard({ card, selected, focus, onFocusHandled, onDr
     </div>
   )
 }
+
+export default memo(StickyCard, cardPropsEqual)
