@@ -70,6 +70,8 @@ export default function BoardView({ boardId }) {
   const viewportRef = useRef(viewport)
   const lastNetworkSend = useRef(0)
   const lastCursorSend = useRef(0)
+  const activePointers = useRef(new Map())
+  const pinchState = useRef(null)
 
   useEffect(() => {
     viewportRef.current = viewport
@@ -141,8 +143,41 @@ export default function BoardView({ boardId }) {
 
   // --- Canvas-level pointer interaction (pan / drag / resize / draw) ---
 
+  function pinchMetrics() {
+    const pts = Array.from(activePointers.current.values())
+    const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
+    const midX = (pts[0].x + pts[1].x) / 2
+    const midY = (pts[0].y + pts[1].y) / 2
+    return { dist, midX, midY }
+  }
+
+  function startPinch() {
+    const { dist, midX, midY } = pinchMetrics()
+    const vp = viewportRef.current
+    pinchState.current = {
+      dist,
+      scale: vp.scale,
+      wx: (midX - vp.x) / vp.scale,
+      wy: (midY - vp.y) / vp.scale,
+    }
+    // A pinch overrides whatever single-pointer gesture was already in flight.
+    panStart.current = null
+    dragStart.current = null
+    resizeStart.current = null
+    setIsPanning(false)
+    setIsDraggingCard(false)
+    setIsResizingCard(false)
+    setIsDrawing(false)
+    setLivePoints([])
+  }
+
   function onCanvasDown(e) {
     if (e.target.closest && e.target.closest('.card')) return
+    activePointers.current.set(e.pointerId, pointFromEvent(e))
+    if (activePointers.current.size >= 2) {
+      startPinch()
+      return
+    }
     if (drawMode) {
       const pt = pointFromEvent(e)
       const world = screenToWorld(pt.x, pt.y)
@@ -164,6 +199,16 @@ export default function BoardView({ boardId }) {
   }
 
   function onCanvasMove(e) {
+    if (activePointers.current.has(e.pointerId)) {
+      activePointers.current.set(e.pointerId, pointFromEvent(e))
+    }
+    if (pinchState.current && activePointers.current.size >= 2) {
+      const { dist, midX, midY } = pinchMetrics()
+      const { dist: startDist, scale: startScale, wx, wy } = pinchState.current
+      const newScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, startScale * (dist / startDist)))
+      setViewport(clampViewport({ scale: newScale, x: midX - wx * newScale, y: midY - wy * newScale }))
+      return
+    }
     const pt = pointFromEvent(e)
     if (canvasRef.current) lastPointerWorld.current = screenToWorld(pt.x, pt.y)
     throttledSendCursor(lastPointerWorld.current.x, lastPointerWorld.current.y)
@@ -211,7 +256,13 @@ export default function BoardView({ boardId }) {
     }
   }
 
-  function onCanvasUp() {
+  function onCanvasUp(e) {
+    if (e && activePointers.current.has(e.pointerId)) {
+      activePointers.current.delete(e.pointerId)
+    }
+    if (activePointers.current.size < 2) {
+      pinchState.current = null
+    }
     if (isDrawing) {
       finishDrawing()
       return
@@ -284,8 +335,11 @@ export default function BoardView({ boardId }) {
     }
     el.addEventListener('wheel', handler, { passive: false })
     return () => el.removeEventListener('wheel', handler)
+    // canvasRef.current is null while the board is loading (that branch's <main>
+    // has no ref attached), so this must re-run once `loading` flips to false and
+    // the ref actually populates — an empty dep array would bail out permanently.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [loading])
 
   function zoomBy(factor) {
     const rect = canvasRef.current.getBoundingClientRect()
