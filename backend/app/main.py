@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from .auth import auth_enabled, check_credentials
 from .config import settings
@@ -23,6 +23,15 @@ DEFAULT_PALETTE = [
     "oklch(0.9 0.05 320)",
     "oklch(0.9 0.05 230)",
 ]
+
+
+async def _migrate_schema():
+    # create_all() only creates missing tables, not missing columns on tables
+    # that already exist in production - there's no Alembic here yet (see
+    # TODO.md), so new columns need an explicit, idempotent ADD COLUMN step.
+    async with engine.begin() as conn:
+        await conn.execute(text("ALTER TABLE boards ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT FALSE"))
+        await conn.execute(text("ALTER TABLE boards ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0"))
 
 
 async def _seed_if_empty():
@@ -60,6 +69,7 @@ async def _seed_if_empty():
 async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    await _migrate_schema()
     await _seed_if_empty()
     yield
 

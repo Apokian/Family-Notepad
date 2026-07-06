@@ -49,6 +49,22 @@ export function deleteBoard(id) {
   return request(`/api/boards/${id}`, { method: 'DELETE' })
 }
 
+export function setBoardPinned(id, pinned) {
+  return request(`/api/boards/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pinned }),
+  })
+}
+
+export function reorderBoards(order) {
+  return request('/api/boards/reorder', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ order }),
+  })
+}
+
 export async function uploadImage(file) {
   const form = new FormData()
   form.append('file', file)
