@@ -35,6 +35,7 @@ export default function MapCard({
   const style = { left: card.x, top: card.y, width: card.w, height: card.h }
   const mapElRef = useRef(null)
   const mapRef = useRef(null)
+  const stopsElRef = useRef(null)
   const markersRef = useRef([])
   const routeReqId = useRef(0)
   const dragStopIndex = useRef(null)
@@ -68,7 +69,17 @@ export default function MapCard({
     if (stops.length) {
       const bounds = new mapboxgl.LngLatBounds()
       stops.forEach((s) => bounds.extend([s.lng, s.lat]))
-      map.fitBounds(bounds, { padding: 60, maxZoom: 14, duration: 400 })
+      // The stops/route-summary panel is an overlay on top of the map, not a
+      // layout sibling — pad the fit so pins and the route line land above it.
+      // +40 covers the route-summary line, which lands async after this fires
+      // (fetchRoute hasn't resolved yet) and would otherwise grow the panel
+      // slightly past this measurement.
+      const stopsHeight = stopsElRef.current ? stopsElRef.current.offsetHeight : 0
+      map.fitBounds(bounds, {
+        padding: { top: 60, bottom: stopsHeight + 40, left: 60, right: 60 },
+        maxZoom: 14,
+        duration: 400,
+      })
     }
   }
 
@@ -124,6 +135,19 @@ export default function MapCard({
     map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right')
     mapRef.current = map
 
+    // Without preventDefault() here, a lost WebGL context (GPU pressure from heavy
+    // pan/zoom is a common trigger) is permanent instead of recoverable.
+    const canvas = map.getCanvas()
+    const handleContextLost = (e) => {
+      e.preventDefault()
+      console.warn('Mapbox WebGL context lost — attempting recovery')
+    }
+    const handleContextRestored = () => {
+      syncMap()
+    }
+    canvas.addEventListener('webglcontextlost', handleContextLost, false)
+    canvas.addEventListener('webglcontextrestored', handleContextRestored, false)
+
     const ensureRouteLayer = () => {
       if (!map.getSource('route')) {
         map.addSource('route', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } } })
@@ -149,6 +173,8 @@ export default function MapCard({
     map.on('click', (e) => onAddStopRef.current(e.lngLat.lng, e.lngLat.lat))
 
     return () => {
+      canvas.removeEventListener('webglcontextlost', handleContextLost)
+      canvas.removeEventListener('webglcontextrestored', handleContextRestored)
       try {
         map.remove()
       } catch (e) {
@@ -196,7 +222,7 @@ export default function MapCard({
       </div>
       <div className="map-el" ref={mapElRef} onPointerDown={(e) => e.stopPropagation()} />
       {stops.length > 0 && (
-        <div className="map-stops" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="map-stops" ref={stopsElRef} onPointerDown={(e) => e.stopPropagation()}>
           {stops.map((st, idx) => (
             <div
               key={st.id}

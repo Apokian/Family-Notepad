@@ -9,6 +9,7 @@ import {
   buildSegments,
   colorForClientId,
 } from '../canvasMath.js'
+import ErrorBoundary from '../ErrorBoundary.jsx'
 import Toolbar, { ZoomPill } from './Toolbar.jsx'
 import TextCard from './cards/TextCard.jsx'
 import StickyCard from './cards/StickyCard.jsx'
@@ -21,6 +22,17 @@ const MIN_SCALE = 0.2
 const MAX_SCALE = 3
 const NETWORK_THROTTLE_MS = 50
 const CURSOR_THROTTLE_MS = 80
+// Panning is unbounded in world-space, but letting the CSS translate grow without
+// limit risks compositor/precision glitches in some browsers under heavy scrolling.
+const MAX_PAN = 1_000_000
+
+function clampViewport(vp) {
+  return {
+    x: Math.max(-MAX_PAN, Math.min(MAX_PAN, vp.x)),
+    y: Math.max(-MAX_PAN, Math.min(MAX_PAN, vp.y)),
+    scale: Math.max(MIN_SCALE, Math.min(MAX_SCALE, vp.scale)),
+  }
+}
 
 export default function BoardView({ boardId }) {
   const {
@@ -190,9 +202,12 @@ export default function BoardView({ boardId }) {
       return
     }
     if (isPanning && panStart.current) {
-      const dx = pt.x - panStart.current.sx
-      const dy = pt.y - panStart.current.sy
-      setViewport((v) => ({ ...v, x: panStart.current.vx + dx, y: panStart.current.vy + dy }))
+      // Capture the ref's value now — the updater below may run after a fast
+      // pointerup has already nulled panStart.current out from under it.
+      const start = panStart.current
+      const dx = pt.x - start.sx
+      const dy = pt.y - start.sy
+      setViewport((v) => clampViewport({ ...v, x: start.vx + dx, y: start.vy + dy }))
     }
   }
 
@@ -262,9 +277,9 @@ export default function BoardView({ boardId }) {
         const newScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, vp.scale * factor))
         const wx = (sx - vp.x) / vp.scale
         const wy = (sy - vp.y) / vp.scale
-        setViewport({ scale: newScale, x: sx - wx * newScale, y: sy - wy * newScale })
+        setViewport(clampViewport({ scale: newScale, x: sx - wx * newScale, y: sy - wy * newScale }))
       } else {
-        setViewport({ x: vp.x - e.deltaX, y: vp.y - e.deltaY, scale: vp.scale })
+        setViewport(clampViewport({ x: vp.x - e.deltaX, y: vp.y - e.deltaY, scale: vp.scale }))
       }
     }
     el.addEventListener('wheel', handler, { passive: false })
@@ -279,7 +294,7 @@ export default function BoardView({ boardId }) {
     const newScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, viewport.scale * factor))
     const wx = (sx - viewport.x) / viewport.scale
     const wy = (sy - viewport.y) / viewport.scale
-    setViewport({ x: sx - wx * newScale, y: sy - wy * newScale, scale: newScale })
+    setViewport(clampViewport({ x: sx - wx * newScale, y: sy - wy * newScale, scale: newScale }))
   }
   function resetView() {
     setViewport({ x: 80, y: 60, scale: 1 })
@@ -528,21 +543,21 @@ export default function BoardView({ boardId }) {
           }
           const focusProps = { focus: focusCardId === card.id, onFocusHandled: () => setFocusCardId(null) }
 
+          let cardEl
           switch (card.type) {
             case 'text':
-              return (
+              cardEl = (
                 <TextCard
-                  key={card.id}
                   {...common}
                   {...focusProps}
                   onTextBlur={(html) => updateCard(card.id, { html })}
                   onFormat={formatSticky}
                 />
               )
+              break
             case 'sticky':
-              return (
+              cardEl = (
                 <StickyCard
-                  key={card.id}
                   {...common}
                   {...focusProps}
                   onTextBlur={(html) => updateCard(card.id, { html })}
@@ -550,16 +565,19 @@ export default function BoardView({ boardId }) {
                   onColor={(color) => updateCard(card.id, { color })}
                 />
               )
+              break
             case 'link':
-              return <LinkCard key={card.id} {...common} />
+              cardEl = <LinkCard {...common} />
+              break
             case 'image':
-              return <ImageCard key={card.id} {...common} />
+              cardEl = <ImageCard {...common} />
+              break
             case 'ink':
-              return <InkCard key={card.id} {...common} />
+              cardEl = <InkCard {...common} />
+              break
             case 'map':
-              return (
+              cardEl = (
                 <MapCard
-                  key={card.id}
                   {...common}
                   onAddStop={(lng, lat, name) => addStopAtLngLat(card.id, lng, lat, name)}
                   onRemoveStop={(stopId) => removeStop(card.id, stopId)}
@@ -568,9 +586,51 @@ export default function BoardView({ boardId }) {
                   onRouteChange={(d, t) => routeChanged(card.id, d, t)}
                 />
               )
+              break
             default:
               return null
           }
+
+          // A single card (most likely the Mapbox/WebGL-backed map card under heavy
+          // interaction) throwing shouldn't take down the whole board.
+          return (
+            <ErrorBoundary
+              key={card.id}
+              fallback={
+                <div
+                  className="card"
+                  style={{
+                    left: card.x,
+                    top: card.y,
+                    width: card.w,
+                    height: card.h,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: '#fff',
+                    color: '#a35c4f',
+                    fontSize: 12,
+                    textAlign: 'center',
+                    padding: 8,
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  Couldn't display this card
+                  <button
+                    className="card-del"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleDeleteCard(card.id)
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
+              }
+            >
+              {cardEl}
+            </ErrorBoundary>
+          )
         })}
         {isDrawing && livePoints.length > 1 && (
           <svg className="live-ink">

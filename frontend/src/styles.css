@@ -72,7 +72,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:'Inter',system-ui,san
 .zoom-btn:hover{background:#f3eee1}
 .zoom-pct{font-size:11.5px;color:#8a8271;width:42px;text-align:center;cursor:pointer;user-select:none}
 .mapcard{background:#fff;position:relative}
-.map-topbar{position:absolute;top:8px;left:8px;right:8px;z-index:5;display:flex;gap:6px}
+.map-topbar{position:absolute;top:8px;left:8px;right:50px;z-index:5;display:flex;gap:6px}
 .map-drag-handle{flex:none;width:34px;height:34px;border-radius:8px;background:#fff;border:1px solid #ece6d9;box-shadow:0 4px 12px rgba(60,50,20,.12);display:flex;align-items:center;justify-content:center;cursor:grab;font-size:15px;color:#5c5544}
 .map-drag-handle:active{cursor:grabbing}
 .map-search{flex:1;min-width:0}
