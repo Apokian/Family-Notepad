@@ -101,7 +101,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:'Inter',system-ui,san
 .sidebar.open{transform:translateX(0)}
 .hamburger{display:flex}
 .sidebar-scrim.show{display:block;position:fixed;inset:0;background:rgba(20,16,8,.28);z-index:19}
-.toolbar{bottom:16px;gap:2px}
-.tool-btn{padding:9px 10px;font-size:11.5px}
-.zoompill{bottom:16px;right:12px}
+.toolbar{left:12px;right:12px;transform:none;bottom:16px;gap:2px;width:auto;max-width:none;overflow-x:auto;-webkit-overflow-scrolling:touch;justify-content:flex-start}
+.tool-btn{padding:9px 10px;font-size:11.5px;flex:none}
+.zoompill{bottom:64px;right:12px}
 }
